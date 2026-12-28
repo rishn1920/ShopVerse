@@ -60,6 +60,7 @@ export function fromWoo(table: CsvTable): MapResult {
 
   const products: ShopVerseProduct[] = [];
   const byId = new Map<string, ShopVerseProduct>();
+  const bySku = new Map<string, ShopVerseProduct>();
 
   // ── Pass 1: simple + variable products ──────────────────────────────────────
   for (const row of table.rows) {
@@ -105,6 +106,8 @@ export function fromWoo(table: CsvTable): MapResult {
     products.push(product);
     const id = row['ID'] ?? '';
     if (id) byId.set(id, product);
+    const sku = row['SKU'] ?? '';
+    if (sku) bySku.set(sku, product);
   }
 
   // ── Pass 2: variations → their parent product ───────────────────────────────
@@ -113,7 +116,10 @@ export function fromWoo(table: CsvTable): MapResult {
 
     const parentRef = row['Parent'] ?? '';
     const parentId = parentRef.replace(/^id:/i, '').trim();
-    const product = byId.get(parentId);
+    let product = byId.get(parentId);
+    if (!product && parentId) {
+      product = bySku.get(parentId);
+    }
     if (!product) {
       skipped++;
       warnings.push(

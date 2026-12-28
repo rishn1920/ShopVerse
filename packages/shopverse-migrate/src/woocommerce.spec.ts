@@ -60,7 +60,46 @@ describe('fromWoo', () => {
   });
 
   it('treats Published=0 as inactive', () => {
-    const { products } = run('1,simple,A,Hidden,0,,5.00,,Misc,,,,,,');
+    const { products } = run('1,simple,A,Hidden,0,,5.00,,Misc,,,,,,' );
     expect(products[0].isActive).toBe(false);
+  });
+
+  it('attaches a variation to its parent referenced by SKU instead of ID', () => {
+    const table = {
+      headers: ['ID', 'Type', 'SKU', 'Name', 'Published', 'Description', 'Regular price', 'Sale price', 'Categories', 'Tags', 'Images', 'Stock', 'Parent', 'Attribute 1 name', 'Attribute 1 value(s)'],
+      rows: [
+        {
+          ID: '100', Type: 'variable', SKU: 'TEE-SKU', Name: 'Test Tee', Published: '1',
+          Description: '<p>Tee</p>', 'Regular price': '', 'Sale price': '', Categories: 'Apparel > Shirts',
+          Tags: 'cotton', Images: 'https://img/tee.jpg', Stock: '10', Parent: '',
+          'Attribute 1 name': 'Size', 'Attribute 1 value(s)': 'S | M | L',
+        },
+        {
+          ID: '', Type: 'variation', SKU: 'TEE-SKU-S', Name: '', Published: '1',
+          Description: '', 'Regular price': '', 'Sale price': '21.00', Categories: '', Tags: '',
+          Images: '', Stock: '5', Parent: 'TEE-SKU',
+          'Attribute 1 name': 'Size', 'Attribute 1 value(s)': 'Small',
+        },
+        {
+          ID: '', Type: 'variation', SKU: 'TEE-SKU-M', Name: '', Published: '1',
+          Description: '', 'Regular price': '', 'Sale price': '', Categories: '', Tags: '',
+          Images: '', Stock: '3', Parent: 'id:100',
+          'Attribute 1 name': 'Size', 'Attribute 1 value(s)': 'Medium',
+        },
+      ],
+    };
+    const { products, skipped, warnings } = fromWoo(table);
+
+    expect(skipped).toBe(0);
+    expect(products).toHaveLength(1);
+    const p = products[0];
+    expect(p.name).toBe('Test Tee');
+    // Both variations attached: one by SKU reference, one by ID reference
+    expect(p.variants).toEqual([
+      { size: 'Small', color: 'Default', sku: 'TEE-SKU-S', stock: 5 },
+      { size: 'Medium', color: 'Default', sku: 'TEE-SKU-M', stock: 3 },
+    ]);
+    // No warnings about unknown parents
+    expect(warnings).toEqual([]);
   });
 });
